@@ -9,7 +9,8 @@ export default async function handler(req, res) {
   const baseHeaders = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     "Referer": refererUrl,
-    "Origin": "https://palneta.pl"
+    "Origin": "https://palneta.pl",
+    "Accept-Language": "pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7"
   };
 
   function extractCookies(response, cookieJar) {
@@ -120,7 +121,7 @@ export default async function handler(req, res) {
     return res.status(404).send("Nieznany kanał.");
   }
 
-  // 3. Pobranie świeżego tokena i ciasteczek
+  // 3. Pobranie tokena i diagnoza odpowiedzi
   try {
     const cookieJar = {};
 
@@ -131,16 +132,18 @@ export default async function handler(req, res) {
       headers: {
         ...baseHeaders,
         "Cookie": formatCookieHeader(cookieJar),
-        "Accept": "application/json, */*"
+        "Accept": "application/json, */*",
+        "X-Requested-With": "XMLHttpRequest"
       }
     });
     extractCookies(apiRes, cookieJar);
 
     const apiText = await apiRes.text();
-    const tokenMatch = apiText.match(/v2\.[0-9]{10}\.[a-f0-9]+\.[a-f0-9]+/i);
+    // Szukamy tokena w dowolnym formacie (zwykłym lub zakodowanym w JSON-ie)
+    const tokenMatch = apiText.match(/v2\.[0-9]+\.[a-zA-Z0-9._-]+/i);
 
     if (!tokenMatch || !tokenMatch[0]) {
-      return res.status(404).send("Brak tokena w /api/tv.php");
+      return res.status(404).send(`Brak tokena (HTTP ${apiRes.status}). Odpowiedź serwera: ${apiText.substring(0, 400)}`);
     }
 
     const freshToken = tokenMatch[0];
